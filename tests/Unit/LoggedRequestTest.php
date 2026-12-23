@@ -23,6 +23,18 @@ class LoggedRequestTest extends TestCase
     }
 
     /** @test */
+    public function it_does_not_crash_on_an_empty_cookie_header()
+    {
+        $rawRequest = "POST /webhooks/test HTTP/1.1\r\nHost: example.com\r\nCookie:\r\nX-After: yes\r\nX-Expose-Request-ID: after-cookie\r\nContent-Length: 0\r\n\r\n";
+        $parsedRequest = LaminasRequest::fromString($rawRequest);
+
+        $loggedRequest = new LoggedRequest($rawRequest, $parsedRequest);
+
+        // Headers after the malformed one must still be readable.
+        $this->assertSame('after-cookie', $loggedRequest->id());
+    }
+
+    /** @test */
     public function it_retrieves_the_request_for_chrome_extensions()
     {
         $rawRequest = Message::toString(new Request('GET', '/expose', [

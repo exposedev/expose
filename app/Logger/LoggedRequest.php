@@ -96,24 +96,35 @@ class LoggedRequest implements \JsonSerializable
     {
         $headers = [];
 
-        foreach ($this->parsedRequest->getHeaders() as $header) {
-            if ($header instanceof MultipleHeaderInterface) {
-                $name = $header->getFieldName();
-                if (! isset($headers[$name])) {
-                    $headers[$name] = [];
-                }
-                try {
-                    $headers[$name][] = $header->getFieldValue();
-                } catch (\Throwable $e) {
-                    $headers[$name] = 'invalid';
-                }
-            } else {
-                try {
-                    $headers[$header->getFieldName()] = $header->getFieldValue();
-                } catch (\Throwable $e) {
-                    $headers[$header->getFieldName()] = 'invalid';
-                }
+        // Iterate manually: Laminas lazily parses headers in current(),
+        // and throws while parsing some malformed headers (e.g. an empty
+        // Cookie header). A foreach cannot catch that, so guard current()
+        // and skip to the next header instead of crashing.
+        $headerObjects = $this->parsedRequest->getHeaders();
+        $headerObjects->rewind();
+        while ($headerObjects->valid()) {
+            try {
+                $header = $headerObjects->current();
+            } catch (\Throwable $e) {
+                $headerObjects->next();
+                continue;
             }
+
+            try {
+                if ($header instanceof MultipleHeaderInterface) {
+                    $name = $header->getFieldName();
+                    if (! isset($headers[$name])) {
+                        $headers[$name] = [];
+                    }
+                    $headers[$name][] = $header->getFieldValue();
+                } else {
+                    $headers[$header->getFieldName()] = $header->getFieldValue();
+                }
+            } catch (\Throwable $e) {
+                $headers[$header->getFieldName()] = 'invalid';
+            }
+
+            $headerObjects->next();
         }
 
         return $headers;
